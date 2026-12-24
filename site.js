@@ -297,7 +297,7 @@ async function loading() {
   const PAGES = [
     ['copywriting', 'Copywriting', 0.779, 0.236],
     ['strategy', 'Strategy', 0.729, 0.236],
-    ['film', 'Film', 0.785, 0.008],
+    ['film', 'Film / Editing', 0.785, 0.236],
     ['about', 'About me', 0.785, 0.008]
   ];
   const HOME = Math.max(0, PAGES.findIndex((p) => p[0] === root.dataset.page));
