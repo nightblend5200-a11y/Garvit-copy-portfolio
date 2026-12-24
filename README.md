@@ -17,7 +17,7 @@ Open `details.js` and fill in the email, city, Instagram, LinkedIn and portrait.
 ## Change things later
 
 - About text: `about.html`
-- Add a video: put the file in `assets/videos` (under 100 MB, GitHub's limit) and copy one `<div class="vid">` line in `cinematography.html`. Use `class="vid"` for 16:9 and `class="vid tall"` for 9:16. The rows arrange themselves for any number.
-- Each page is its own file: `index.html` is Web banners, then `emailers.html`, `posts.html`, `print.html`, `ugc-videos.html`, `strategy.html`, `cinematography.html` and `about.html`.
+- Add a video: put the file in `assets/videos` (under 100 MB, GitHub's limit) and copy one `<div class="vid">` line in `film.html`. Use `class="vid"` for 16:9 and `class="vid tall"` for 9:16. The rows arrange themselves for any number.
+- Each page is its own file: `index.html` is Web banners, then `emailers.html`, `posts.html`, `print.html`, `ugc-videos.html`, `strategy.html`, `film.html` and `about.html`.
 
 Opening the files by double-clicking will not work properly. To see the site on your computer, run `npx serve` in this folder.

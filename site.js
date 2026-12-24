@@ -297,7 +297,7 @@ async function loading() {
   const PAGES = [
     ['copywriting', 'Copywriting', 0.779, 0.236],
     ['strategy', 'Strategy', 0.729, 0.236],
-    ['cinematography', 'Cinematography / Editing', 0.785, 0.236],
+    ['film', 'Film', 0.785, 0.008],
     ['about', 'About me', 0.785, 0.008]
   ];
   const HOME = Math.max(0, PAGES.findIndex((p) => p[0] === root.dataset.page));
@@ -330,11 +330,9 @@ async function loading() {
   const measure = () => {
     const W = cover.offsetWidth;
     H = cover.offsetHeight; pad = Math.max(W * 0.028, 18);
-    // The Cinematography title takes two lines on its own page and on phones, one line otherwise
-    const two = (i) => i === 2 && (HOME === 2 || W < 760);
-    words.forEach((w, i) => { w.innerHTML = two(i) ? 'Cinematography /<br>Editing' : PAGES[i][1]; w.style.transform = 'none'; w.style.fontSize = '100px'; });
+    words.forEach((w, i) => { w.style.transform = 'none'; w.style.fontSize = '100px'; });
     // One letter size for all four: the largest that fits the widest title and the height of a section
-    const ink = PAGES.map((p, i) => p[2] + p[3] + (two(i) ? 0.86 : 0));
+    const ink = PAGES.map((p) => p[2] + p[3]);
     fit = Math.min(...words.map((w, i) => Math.min((W - pad * 2) / w.offsetWidth * 100, H / 4 * 0.72 / ink[i])));
     const t = textBox(title);
     goal = { x: t.left, y: t.top, fs: parseFloat(getComputedStyle(title).fontSize) };
