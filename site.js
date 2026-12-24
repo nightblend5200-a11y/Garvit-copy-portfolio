@@ -290,45 +290,90 @@ let save;
 addEventListener('scroll', () => { clearTimeout(save); save = setTimeout(() => history.replaceState({ y: scrollY }, ''), 120); }, { passive: true });
 addEventListener('popstate', (e) => { if (location.pathname !== shown) { clearTimeout(save); go(location.pathname, { push: false, y: e.state?.y || 0 }); } });
 
-/* ---------- Loading screen: once per visit ---------- */
+/* ---------- Loading screen: the four pages slide up one after another, once per visit ---------- */
 async function loading() {
-  const done = () => { root.classList.remove('loading'); };
   if (!root.classList.contains('loading')) return;
-  const cover = document.createElement('div');
-  cover.className = 'load'; cover.setAttribute('aria-hidden', 'true');
-  cover.innerHTML = '<span>Garvit Badjatya</span><i></i>';
-  const [name, line] = cover.children;
+  // Page, title, and how far the letters reach above and below the baseline (share of the font size)
+  const PAGES = [
+    ['copywriting', 'Copywriting', 0.779, 0.236],
+    ['strategy', 'Strategy', 0.729, 0.236],
+    ['cinematography', 'Cinematography / Editing', 0.785, 0.236],
+    ['about', 'About me', 0.785, 0.008]
+  ];
+  const HOME = Math.max(0, PAGES.findIndex((p) => p[0] === root.dataset.page));
+  const START = 100, STEP = 380, RISE = 620;          // each section starts 380 ms after the one before
+  const OPEN = START + STEP * 3 + RISE + 180, END = OPEN + 700; // then this page's section opens
   const slow = (ms) => new Promise((r) => setTimeout(r, ms));
   const fonts = Promise.all(['600 17px "Hanken Grotesk"', '800 100px Anybody'].map((f) => document.fonts.load(f))).catch(() => {});
   await Promise.race([fonts, slow(1500)]);
-  const w = innerWidth;
-  const seen = $$('main img').filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.left < w && r.width; });
+
   let ready = false;
+  const seen = $$('main img').filter((i) => { const r = i.getBoundingClientRect(); return r.top < innerHeight && r.left < innerWidth && r.width; });
   Promise.race([Promise.all([fonts, ...seen.map((i) => i.decode().catch(() => {}))]), slow(5000)]).then(() => { ready = true; });
-  let n, rule, idx;
-  const measure = () => {
-    n = $('.top a').getBoundingClientRect(); idx = $('.idx');
-    const l = (idx || $('.nav')).getBoundingClientRect(), pad = n.left;
-    rule = idx ? l.bottom - 3 : l.bottom;
-    Object.assign(name.style, { left: pad + 'px', height: n.height + 'px', transform: `translateY(${low()}px)` });
-    Object.assign(line.style, { left: pad + 'px', width: root.clientWidth - pad * 2 + 'px', top: rule + 'px' });
-  };
-  const low = () => rule - 12 - 26 - (n.height - 26) / 2;
+
+  const cover = document.createElement('div');
+  cover.className = 'load'; cover.setAttribute('aria-hidden', 'true');
+  const title = $('.nav h1 a');
+  cover.innerHTML = PAGES.map(([id, name]) => `<div data-band="${id}"><span>${name}</span></div>`).join('');
   document.body.append(cover);
+  const sheets = [...cover.children], words = sheets.map((b) => b.firstElementChild);
+
+  const glide = (x) => { // cubic-bezier(0.65, 0, 0.35, 1)
+    let a = 0, b = 1, t = x;
+    const f = (p, q, s) => 3 * (1 - s) * (1 - s) * s * p + 3 * (1 - s) * s * s * q + s * s * s;
+    for (let i = 0; i < 22; i++) { if (f(0.65, 0.35, t) < x) a = t; else b = t; t = (a + b) / 2; }
+    return x <= 0 ? 0 : x >= 1 ? 1 : f(0, 1, t);
+  };
+  const mix = (a, b, k) => a + (b - a) * k;
+
+  let H, pad, fit, goal, spots;
+  const measure = () => {
+    const W = cover.offsetWidth;
+    H = cover.offsetHeight; pad = Math.max(W * 0.028, 18);
+    // The Cinematography title takes two lines on its own page and on phones, one line otherwise
+    const two = (i) => i === 2 && (HOME === 2 || W < 760);
+    words.forEach((w, i) => { w.innerHTML = two(i) ? 'Cinematography /<br>Editing' : PAGES[i][1]; w.style.transform = 'none'; w.style.fontSize = '100px'; });
+    // One letter size for all four: the largest that fits the widest title and the height of a section
+    const ink = PAGES.map((p, i) => p[2] + p[3] + (two(i) ? 0.86 : 0));
+    fit = Math.min(...words.map((w, i) => Math.min((W - pad * 2) / w.offsetWidth * 100, H / 4 * 0.72 / ink[i])));
+    const t = textBox(title);
+    goal = { x: t.left, y: t.top, fs: parseFloat(getComputedStyle(title).fontSize) };
+    spots = words.map((w, i) => {
+      const fs = i === HOME ? goal.fs : fit;
+      w.style.fontSize = fs + 'px';
+      const drop = textBox(w).top - w.getBoundingClientRect().top; // from the top of the box to the baseline
+      return { drop, base: (H / 4 - ink[i] * fit) / 2 + PAGES[i][2] * fit };
+    });
+  };
+  const at = (t) => {
+    const k = glide((t - OPEN) / (END - OPEN));
+    sheets.forEach((s, i) => {
+      const rest = H / 4 * i;
+      let y = mix(H, rest, glide((t - START - STEP * i) / RISE));
+      if (i === HOME) y = mix(y, 0, k); // opens over the sections above it
+      if (i > HOME) y = mix(y, H, k);   // the sections below slide away
+      s.style.transform = `translateY(${y}px)`;
+      const p = spots[i], z = i === HOME ? mix(fit / goal.fs, 1, k) : 1;
+      const x = i === HOME ? mix(pad, goal.x, k) : pad, base = i === HOME ? mix(p.base, goal.y, k) : p.base;
+      words[i].style.transform = `translate(${x}px, ${base - p.drop * z}px) scale(${z})`;
+    });
+  };
   measure();
   addEventListener('resize', measure);
-  // The line draws to 90%, then finishes as soon as the first images are in. It never runs backwards.
-  const draw = line.animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 850, easing: CURVE, fill: 'both' });
-  await slow(600);
-  if (!ready) { draw.pause(); while (!ready) await slow(40); draw.play(); }
-  await draw.finished;
-  await slow(60);
-  await name.animate({ transform: [`translateY(${low()}px)`, `translateY(${n.top}px)`] }, { duration: 420, easing: CURVE, fill: 'both' }).finished;
+  await new Promise((finish) => {
+    let t = 0, last;
+    const tick = (now) => {
+      t += Math.min(50, now - (last ?? now)); last = now;
+      if (!ready) t = Math.min(t, OPEN); // all four are in; wait here until the first images are too
+      at(Math.min(t, END));
+      if (t >= END) finish(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   removeEventListener('resize', measure);
   root.classList.add('reveal');
-  done();
-  if (idx) cover.remove();
-  else { name.remove(); line.animate({ opacity: [1, 0] }, { duration: 300, fill: 'both' }).finished.then(() => cover.remove()); }
+  root.classList.remove('loading');
+  cover.remove();
   setTimeout(() => root.classList.remove('reveal'), 400);
 }
 
